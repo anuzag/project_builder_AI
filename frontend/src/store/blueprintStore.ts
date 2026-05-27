@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { api } from '@/lib/api'
+import { insforge } from '@/lib/insforge'
+import { useAuthStore } from '@/store/authStore'
 
 export interface ProjectData {
   id: string
@@ -44,6 +46,8 @@ interface BlueprintState {
   completedPrompts: string[]
   generateBlueprint: (idea: string, projectName: string, subscriptions?: string) => Promise<void>
   markPromptComplete: (promptTitle: string) => void
+  fetchProjects: () => Promise<void>
+  fetchBlueprint: (projectId: string) => Promise<void>
 }
 
 export const useBlueprintStore = create<BlueprintState>((set) => ({
@@ -60,6 +64,68 @@ export const useBlueprintStore = create<BlueprintState>((set) => ({
     }))
   },
 
+  fetchProjects: async () => {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+
+    try {
+      const { data, error } = await insforge.database
+        .from('projects')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (data && !error) {
+        const fetchedProjects: ProjectData[] = data.map((p: any) => ({
+          id: p.id,
+          title: p.project_name,
+          date: new Date(p.created_at).toLocaleDateString(),
+          status: 'Complete',
+          iconType: 'Server'
+        }));
+        set({ projects: fetchedProjects });
+      }
+    } catch (err) {
+      console.error("Failed to fetch projects", err);
+    }
+  },
+
+  fetchBlueprint: async (projectId: string) => {
+    try {
+      const { data, error } = await insforge.database
+        .from('blueprints')
+        .select(`
+          project_overview, tech_stack, features, roadmap, architecture, 
+          database_schema, api_routes, folder_structure, ai_prompts, system_design,
+          projects!inner(project_name)
+        `)
+        .eq('project_id', projectId)
+        .single();
+
+      if (data && !error) {
+        // Map backend schema to frontend state
+        const blueprint: BlueprintData = {
+          projectOverview: data.project_overview || { projectName: data.projects?.project_name || 'Project' },
+          techStack: data.tech_stack || { frontend: [], backend: [], database: [], deployment: [] },
+          features: data.features || [],
+          roadmap: data.roadmap || [],
+          architecture: data.architecture,
+          databaseSchema: data.database_schema || '',
+          apiRoutes: data.api_routes || [],
+          folderStructure: data.folder_structure || [],
+          promptPipeline: data.ai_prompts || [],
+          systemDesign: data.system_design || ''
+        };
+        
+        set({ currentBlueprint: blueprint });
+      } else {
+        console.error("Failed to load blueprint details", error);
+      }
+    } catch (err) {
+      console.error("Failed to fetch blueprint details", err);
+    }
+  },
+
   generateBlueprint: async (idea: string, projectName: string, subscriptions?: string) => {
     set({ isGenerating: true })
     
@@ -69,26 +135,74 @@ export const useBlueprintStore = create<BlueprintState>((set) => ({
         projectName,
         subscriptions
       });
+
+      const generatedBlueprint = data.blueprint;
+      let projectId = Date.now().toString();
+
+      // Check if user is logged in and save to InsForge
+      const user = useAuthStore.getState().user;
+      if (user) {
+        try {
+          const finalProjectName = generatedBlueprint.projectOverview?.projectName || projectName;
+          
+          // 1. Create Project
+          const { data: projectData, error: projectError } = await insforge.database
+            .from('projects')
+            .insert([{
+              project_idea: idea,
+              project_name: finalProjectName,
+              user_id: user.id
+            }])
+            .select()
+            .single();
+
+          if (!projectError && projectData) {
+            projectId = projectData.id;
+
+            // 2. Save Blueprint
+            await insforge.database
+              .from('blueprints')
+              .insert([{
+                project_id: projectId,
+                user_id: user.id,
+                tech_stack: generatedBlueprint.techStack,
+                roadmap: generatedBlueprint.roadmap,
+                architecture: generatedBlueprint.architecture,
+                database_schema: generatedBlueprint.databaseSchema,
+                api_routes: generatedBlueprint.apiRoutes,
+                ai_prompts: generatedBlueprint.promptPipeline,
+                system_design: generatedBlueprint.systemDesign,
+                project_overview: generatedBlueprint.projectOverview,
+                features: generatedBlueprint.features,
+                folder_structure: generatedBlueprint.folderStructure
+              }]);
+          }
+        } catch (dbError) {
+          console.error("Failed to save to InsForge DB", dbError);
+        }
+      }
+      
+      const finalProjectName = generatedBlueprint.projectOverview?.projectName || projectName;
       
       const newProject: ProjectData = {
-        id: data.project.id,
-        title: data.project.project_name,
-        date: new Date(data.project.created_at).toLocaleDateString(),
+        id: projectId,
+        title: finalProjectName,
+        date: new Date().toLocaleDateString(),
         status: 'Complete',
         iconType: 'Server'
       }
 
       const blueprint: BlueprintData = {
-        projectOverview: data.blueprint.projectOverview || data.blueprint.project_overview || data.blueprint.blueprint_data?.projectOverview || data.blueprint.blueprint_data?.project_overview,
-        techStack: data.blueprint.techStack || data.blueprint.tech_stack || data.blueprint.blueprint_data?.techStack || data.blueprint.blueprint_data?.tech_stack,
-        features: data.blueprint.features || data.blueprint.blueprint_data?.features || [],
-        roadmap: data.blueprint.roadmap || data.blueprint.blueprint_data?.roadmap || [],
-        architecture: data.blueprint.architecture || data.blueprint.blueprint_data?.architecture,
-        databaseSchema: data.blueprint.databaseSchema || data.blueprint.database_schema || data.blueprint.blueprint_data?.databaseSchema || data.blueprint.blueprint_data?.database_schema,
-        apiRoutes: data.blueprint.apiRoutes || data.blueprint.api_routes || data.blueprint.blueprint_data?.apiRoutes || data.blueprint.blueprint_data?.api_routes,
-        folderStructure: data.blueprint.folderStructure || data.blueprint.folder_structure || data.blueprint.blueprint_data?.folderStructure || data.blueprint.blueprint_data?.folder_structure || [],
-        promptPipeline: data.blueprint.promptPipeline || data.blueprint.prompt_pipeline || data.blueprint.ai_prompts || data.blueprint.blueprint_data?.promptPipeline || data.blueprint.blueprint_data?.prompt_pipeline || data.blueprint.blueprint_data?.ai_prompts || [],
-        systemDesign: data.blueprint.systemDesign || data.blueprint.system_design || data.blueprint.blueprint_data?.systemDesign || data.blueprint.blueprint_data?.system_design,
+        projectOverview: generatedBlueprint.projectOverview,
+        techStack: generatedBlueprint.techStack,
+        features: generatedBlueprint.features || [],
+        roadmap: generatedBlueprint.roadmap || [],
+        architecture: generatedBlueprint.architecture,
+        databaseSchema: generatedBlueprint.databaseSchema,
+        apiRoutes: generatedBlueprint.apiRoutes,
+        folderStructure: generatedBlueprint.folderStructure || [],
+        promptPipeline: generatedBlueprint.promptPipeline || generatedBlueprint.ai_prompts || [],
+        systemDesign: generatedBlueprint.systemDesign,
       }
 
       set((state) => ({

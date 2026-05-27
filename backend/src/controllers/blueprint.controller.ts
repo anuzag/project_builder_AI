@@ -23,18 +23,11 @@ export const generateBlueprint = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    // 1. Create Project in InsForge
-    const project = await projectTools.createProject(userId || null, idea, projectName);
-    
-    // 2. Generate Blueprint using Gemini
+    // Generate Blueprint using Gemini
     const blueprintData = await geminiService.generateBlueprint(idea, subscriptions);
 
-    // 3. Save Blueprint to InsForge using MCP tools
-    const savedBlueprint = await blueprintTools.saveBlueprint(project.id, blueprintData);
-
     res.status(200).json({
-      project,
-      blueprint: savedBlueprint
+      blueprint: blueprintData
     });
   } catch (error: any) {
     console.error('Error generating blueprint:', error);

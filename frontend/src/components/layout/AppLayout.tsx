@@ -1,10 +1,29 @@
 import type { ReactNode } from 'react'
+import { useEffect } from 'react'
 import { Sidebar } from '@/layouts/Sidebar'
 import { Topbar } from '@/layouts/Topbar'
+import { useUIStore } from '@/store/uiStore'
 
 export function AppLayout({ children }: { children: ReactNode }) {
+  const { theme, font } = useUIStore()
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (theme === 'dark') {
+      root.classList.add('dark')
+    } else {
+      root.classList.remove('dark')
+    }
+
+    if (font === 'geist') {
+      root.style.fontFamily = 'Geist, sans-serif'
+    } else {
+      root.style.fontFamily = 'Inter, sans-serif'
+    }
+  }, [theme, font])
+
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 transition-colors">
       <Sidebar />
       
       {/* Main Content Area */}

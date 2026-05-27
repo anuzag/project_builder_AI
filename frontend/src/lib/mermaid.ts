@@ -10,5 +10,10 @@ export function sanitizeMermaid(chart: string): string {
   cleaned = cleaned.replace(/-\s+>/g, '->');
   cleaned = cleaned.replace(/--\s+>/g, '-->');
   
+  // 3. Fix sequence diagram actors/participants without quotes
+  cleaned = cleaned.replace(/^(.*?)(actor|participant)\s+([a-zA-Z0-9_-]+)\s+as\s+(?!")(.+)$/gm, (match, prefix, type, id, alias) => {
+    return `${prefix}${type} ${id} as "${alias.trim()}"`;
+  });
+  
   return cleaned;
 }

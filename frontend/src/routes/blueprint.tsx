@@ -1,24 +1,59 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
-import { Download, Play } from 'lucide-react'
+import { Download, Play, Loader2 } from 'lucide-react'
 import { useBlueprintStore } from '@/store/blueprintStore'
 import { WorkspaceTabs } from '@/features/workspace/components/WorkspaceTabs'
+import { useEffect, useState } from 'react'
 
 export const Route = createFileRoute('/blueprint')({
+  validateSearch: (search: Record<string, unknown>): { projectId?: string } => {
+    return {
+      projectId: search.projectId as string | undefined,
+    }
+  },
   component: BlueprintWorkspace,
 })
 
 function BlueprintWorkspace() {
-  const { currentBlueprint, projects } = useBlueprintStore()
+  const { projectId } = Route.useSearch()
+  const { currentBlueprint, projects, fetchBlueprint } = useBlueprintStore()
+  const [isLoading, setIsLoading] = useState(false)
   
-  const currentProject = projects[0]
+  useEffect(() => {
+    async function loadData() {
+      if (projectId) {
+        setIsLoading(true)
+        await fetchBlueprint(projectId)
+        setIsLoading(false)
+      }
+    }
+    
+    // Only load if we have a projectId and it doesn't match the currently loaded blueprint's project (if we had a way to check).
+    // Or just fetch if we have a projectId. It's safe to fetch on mount.
+    if (projectId) {
+      loadData()
+    }
+  }, [projectId, fetchBlueprint])
+
+  const currentProject = projects.find(p => p.id === projectId) || projects[0]
+
+  if (isLoading) {
+    return (
+      <AppLayout>
+        <div className="flex flex-col items-center justify-center h-full space-y-4">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <p className="text-slate-500">Loading your blueprint...</p>
+        </div>
+      </AppLayout>
+    )
+  }
 
   if (!currentBlueprint || !currentProject) {
     return (
       <AppLayout>
         <div className="flex items-center justify-center h-full">
-          <p className="text-slate-500">No blueprint generated yet. Start a new idea in chat!</p>
+          <p className="text-slate-500">No blueprint selected. Go to Dashboard to select a project!</p>
         </div>
       </AppLayout>
     )

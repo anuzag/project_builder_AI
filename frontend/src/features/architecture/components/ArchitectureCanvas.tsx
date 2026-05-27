@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useCallback, useEffect } from 'react';
 import {
   ReactFlow,
   Controls,
@@ -18,7 +18,43 @@ import type {
 import '@xyflow/react/dist/style.css';
 import type { BlueprintData } from '@/store/blueprintStore';
 import { Database, MonitorSmartphone, Server, CloudCog, ShieldCheck, CreditCard, Globe, Sparkles, Cpu } from 'lucide-react';
-import { useState, useCallback } from 'react';
+import dagre from 'dagre';
+
+const dagreGraph = new dagre.graphlib.Graph();
+dagreGraph.setDefaultEdgeLabel(() => ({}));
+
+const nodeWidth = 250;
+const nodeHeight = 120;
+
+const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = 'TB') => {
+  const isHorizontal = direction === 'LR';
+  dagreGraph.setGraph({ rankdir: direction, nodesep: 100, ranksep: 100, ranker: 'longest-path' });
+
+  nodes.forEach((node) => {
+    dagreGraph.setNode(node.id, { width: nodeWidth, height: nodeHeight });
+  });
+
+  edges.forEach((edge) => {
+    dagreGraph.setEdge(edge.source, edge.target);
+  });
+
+  dagre.layout(dagreGraph);
+
+  const newNodes = nodes.map((node) => {
+    const nodeWithPosition = dagreGraph.node(node.id);
+    return {
+      ...node,
+      targetPosition: isHorizontal ? Position.Left : Position.Top,
+      sourcePosition: isHorizontal ? Position.Right : Position.Bottom,
+      position: {
+        x: nodeWithPosition.x - nodeWidth / 2,
+        y: nodeWithPosition.y - nodeHeight / 2,
+      },
+    };
+  });
+
+  return { nodes: newNodes, edges };
+};
 
 // Custom Nodes with modern premium styles and dynamic category tracking
 const CustomNode = ({ data }: { data: any }) => {
@@ -41,7 +77,7 @@ const CustomNode = ({ data }: { data: any }) => {
                isAi ? Sparkles : Cpu;
 
   return (
-    <div className={`px-5 py-4 shadow-[0_0_20px_rgba(0,0,0,0.3)] rounded-2xl border backdrop-blur-2xl min-w-[170px] relative overflow-hidden group transition-all duration-300 hover:scale-105
+    <div className={`px-5 py-4 shadow-[0_0_20px_rgba(0,0,0,0.3)] rounded-2xl border backdrop-blur-2xl min-w-[200px] relative overflow-hidden group transition-all duration-300 hover:scale-105
       ${isFrontend ? 'bg-blue-950/85 border-blue-500/40 text-blue-100 shadow-blue-500/10 hover:border-blue-400' : 
         isBackend ? 'bg-emerald-950/85 border-emerald-500/40 text-emerald-100 shadow-emerald-500/10 hover:border-emerald-400' :
         isDatabase ? 'bg-orange-950/85 border-orange-500/40 text-orange-100 shadow-orange-500/10 hover:border-orange-400' :
@@ -67,7 +103,7 @@ const CustomNode = ({ data }: { data: any }) => {
           <Icon className="w-5 h-5" />
         </div>
         <div className="text-sm font-semibold text-center tracking-tight mt-0.5">{data.label}</div>
-        {data.tech && <div className="text-[10px] uppercase tracking-widest font-bold opacity-60">{data.tech}</div>}
+        {data.tech && <div className="text-[10px] uppercase tracking-widest font-bold opacity-60 text-center">{data.tech}</div>}
       </div>
       <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
       <Handle type="source" position={Position.Bottom} className="w-2.5 h-2.5 !bg-slate-500 border-none !opacity-85" />
@@ -84,9 +120,9 @@ interface ArchitectureCanvasProps {
 }
 
 const DEFAULT_NODES: Node[] = [
-  { id: '1', type: 'custom', position: { x: 250, y: 50 }, data: { label: 'Web Application', tech: 'React', category: 'frontend' } },
-  { id: '2', type: 'custom', position: { x: 250, y: 200 }, data: { label: 'API Gateway', tech: 'Node.js', category: 'backend' } },
-  { id: '3', type: 'custom', position: { x: 250, y: 350 }, data: { label: 'Main Database', tech: 'PostgreSQL', category: 'database' } }
+  { id: '1', type: 'custom', position: { x: 0, y: 0 }, data: { label: 'Web Application', tech: 'React', category: 'frontend' } },
+  { id: '2', type: 'custom', position: { x: 0, y: 0 }, data: { label: 'API Gateway', tech: 'Node.js', category: 'backend' } },
+  { id: '3', type: 'custom', position: { x: 0, y: 0 }, data: { label: 'Main Database', tech: 'PostgreSQL', category: 'database' } }
 ];
 
 const DEFAULT_EDGES: Edge[] = [
@@ -97,10 +133,10 @@ const DEFAULT_EDGES: Edge[] = [
 export function ArchitectureCanvas({ blueprint }: ArchitectureCanvasProps) {
   const hasValidData = blueprint?.architecture && Array.isArray(blueprint.architecture.nodes) && blueprint.architecture.nodes.length > 0;
 
-  const initialNodes: Node[] = hasValidData ? blueprint.architecture.nodes.map((node: any, i: number) => ({
+  const rawNodes: Node[] = hasValidData ? blueprint.architecture.nodes.map((node: any, i: number) => ({
     id: node.id || `node-${i}`,
     type: 'custom',
-    position: node.position || { x: (i % 3) * 250 + 100, y: Math.floor(i / 3) * 150 + 50 },
+    position: { x: 0, y: 0 },
     data: {
       label: node.data?.label || node.label || 'Service',
       tech: node.data?.tech || '',
@@ -108,7 +144,7 @@ export function ArchitectureCanvas({ blueprint }: ArchitectureCanvasProps) {
     }
   })) : DEFAULT_NODES;
 
-  const initialEdges: Edge[] = (hasValidData && Array.isArray(blueprint.architecture.edges)) 
+  const rawEdges: Edge[] = (hasValidData && Array.isArray(blueprint.architecture.edges)) 
     ? blueprint.architecture.edges.map((edge: any, i: number) => ({
       id: edge.id || `e-${i}`,
       source: edge.source,
@@ -118,8 +154,25 @@ export function ArchitectureCanvas({ blueprint }: ArchitectureCanvasProps) {
     })) 
     : DEFAULT_EDGES;
 
-  const [nodes, setNodes] = useState<Node[]>(initialNodes);
-  const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+    rawNodes,
+    rawEdges,
+    'TB'
+  );
+
+  const [nodes, setNodes] = useState<Node[]>(layoutedNodes);
+  const [edges, setEdges] = useState<Edge[]>(layoutedEdges);
+
+  // Re-run layout if blueprint changes
+  useEffect(() => {
+    const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(
+      rawNodes,
+      rawEdges,
+      'TB'
+    );
+    setNodes(layoutedNodes);
+    setEdges(layoutedEdges);
+  }, [blueprint]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<Node>[]) => setNodes((nds) => applyNodeChanges(changes, nds)),

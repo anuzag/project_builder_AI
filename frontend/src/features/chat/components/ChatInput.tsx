@@ -50,7 +50,7 @@ export function ChatInput() {
     <div className="p-4 border-t border-slate-200/60 bg-slate-50/50 backdrop-blur-md z-10 flex flex-col gap-2">
       <form 
         onSubmit={(e) => { e.preventDefault(); handleSend(); }}
-        className="relative flex items-center max-w-4xl mx-auto w-full gap-2"
+        className="relative flex items-center max-w-5xl mx-auto w-full gap-2"
       >
         <Input 
           value={input}
@@ -78,7 +78,7 @@ export function ChatInput() {
         </Button>
       </form>
       {(isTyping || isGenerating) && (
-        <div className="max-w-4xl mx-auto w-full text-xs text-slate-500 animate-pulse">
+        <div className="max-w-5xl mx-auto w-full text-xs text-slate-500 animate-pulse">
           {isGenerating ? 'AI is architecting your blueprint...' : 'AI is typing...'}
         </div>
       )}

@@ -217,12 +217,17 @@ Your blueprint must be exceptionally thorough:
 - Database Schema: Write a robust, detailed database schema documentation in markdown. This MUST contain:
   1. A visual Entity Relationship (ER) diagram in Mermaid.js syntax (\`erDiagram\`) illustrating all tables, primary/foreign keys, attributes, and relationships.
      - CRITICAL: Wrap all relationship labels in quotes (e.g. A ||--o{ B : "creates"). Ensure the diagram is valid Mermaid syntax.
+     - CRITICAL: ONLY use valid Mermaid multiplicities (e.g. ||--||, ||--o|, ||--o{, ||--|{). NEVER use invalid multiplicities like 'o1' or 'o'.
+     - CRITICAL: Ensure the code block is explicitly marked as \`\`\`mermaid.
   2. The production-ready raw Prisma or SQL schema block inside a code fence block.
 - System Design: Write an "Intense System Design" document in markdown. This MUST be a deep dive into:
   1. High-Level Architectural Diagram: Draw a beautiful, valid high-level architecture diagram in Mermaid.js syntax (\`graph TD\` or \`flowchart LR\`) showing the User Interface, backend, storage, database, and the AI engine.
      - CRITICAL: You MUST wrap all node labels that contain spaces, parentheses, brackets, or special characters in double quotes (e.g., A["User Interface (React)"] instead of A[User Interface (React)]). Otherwise, it will cause a rendering syntax error. Avoid HTML tags in labels.
+     - CRITICAL: Ensure the code block is explicitly marked as \`\`\`mermaid.
   2. Detailed Sequence Diagram: Draw a beautiful, valid Mermaid.js sequence diagram (\`sequenceDiagram\`) illustrating the step-by-step transaction/data flow for primary use cases (e.g., UI sending a request to the backend, the backend calling the AI engine, updating the database, and returning the result).
      - CRITICAL: Ensure all messages, arrows (e.g., ->, -->, ->>), and actor names are strictly valid Mermaid syntax. Double-quote any actor names or message texts that contain spaces, brackets, or parentheses.
+     - CRITICAL: NEVER use actual newlines in \`Note over\` or \`Note right of\` blocks. If you need a newline in a note, use \`<br/>\`.
+     - CRITICAL: Ensure the code block is explicitly marked as \`\`\`mermaid.
   3. Database Schema Specification: Explanatory details of the schema tables, fields, data types, relational constraints (primary/foreign keys), and indexes.
   4. REST API Specifications: Comprehensive tables detailing HTTP methods, paths, request headers/payload models, response structures, and API endpoints for communication.
   5. Caching, Scaling, and Bottlenecks: Explain horizontal scaling, Redis caching, message queues, and high availability.

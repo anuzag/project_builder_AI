@@ -103,17 +103,25 @@ export function WorkspaceTabs({ blueprint }: WorkspaceTabsProps) {
                     remarkPlugins={[remarkGfm]}
                     components={{
                       code({ node, className, children, ...props }) {
-                        const match = /language-mermaid/.exec(className || '')
+                        const match = /language-(\w+)/.exec(className || '')
                         const codeStr = String(children).replace(/\n$/, '')
                         
-                        if (match) {
+                        if (match && match[1] === 'mermaid') {
                           return <MermaidDiagram chart={codeStr} />
                         }
                         
+                        if (match) {
+                          return (
+                            <div className="my-6 rounded-xl overflow-hidden shadow-sm border border-slate-200/60 h-[400px]">
+                              <CodeViewer code={codeStr} />
+                            </div>
+                          )
+                        }
+                        
                         return (
-                          <div className="my-4 h-[400px]">
-                            <CodeViewer code={codeStr} />
-                          </div>
+                          <code className="bg-slate-100 text-purple-700 px-1.5 py-0.5 rounded-md text-sm font-mono border border-slate-200" {...props}>
+                            {children}
+                          </code>
                         )
                       }
                     }}

@@ -29,7 +29,7 @@ export function ChatBubble({ message }: ChatBubbleProps) {
         </Avatar>
       )}
       
-      <div className={`px-4 py-3 rounded-2xl ${message.type === 'blueprint' ? 'w-full max-w-[100%]' : 'max-w-[80%]'} ${
+      <div className={`px-4 py-3 rounded-2xl ${message.type === 'blueprint' ? 'w-full max-w-[100%]' : 'max-w-[90%]'} ${
         isUser 
           ? 'bg-primary text-primary-foreground rounded-tr-sm shadow-md shadow-primary/20' 
           : 'bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-tl-sm text-slate-800'
